@@ -1,0 +1,8 @@
+*.o
+*.cof
+NUON.CD
+gen/
+warptest_log.txt
+*.raw
+*.pad
+fssort.ini

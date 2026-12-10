@@ -1,0 +1,28 @@
+The LLAMA tutorial's warps for Aries hardware
+=============================================
+
+The original code in ..\warpcode was written before there was a BIOS. It
+programs the video hardware itself, which does not work on Aries. These
+versions use the BIOS instead.
+
+What changed
+------------
+- The warp runs on an MPE of its own, not on MPE 3, which belongs to the BIOS.
+- main.c runs on MPE 3. It loads the warp into the other MPE, shows each
+  finished frame and waits for the next field.
+- video.s no longer touches the hardware. SetVidBase hands the finished frame
+  to main.c.
+- In warp1.a to warp7.a only the segment lines, .start and the include of
+  video.def changed. The code the tutorial explains is the same.
+
+The display is limited to one new frame per field (60 a second on NTSC).
+
+Building
+--------
+With %VMLABS% set and %VMLABS%\bin on the path:
+
+  gmake              builds warp1.cof to warp7.cof
+  gmake cd DEMO=7    makes NUON.CD from warp7 (or another number)
+
+The warps must be assembled with -r19, as the Makefile does. Without it,
+"addr #1,ru" does not step a whole pixel and the picture is garbage.
