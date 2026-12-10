@@ -11,13 +11,13 @@ Started 2026-12-10, as a companion to SpeedTest: the N501 against Nuance on the 
 
 | Warp | N501 DRAW µs | N501 FPS | Nuance DRAW µs | Nuance FPS |
 |---|---|---|---|---|
-| 1 | | | 94,356 | 11 |
-| 2 | | | 69,796 | 14 |
-| 3 | | | 171,397 | 6 |
-| 4 | | | 116,783 | 9 |
-| 5 | | | 69,048 | 14 |
-| 6 | | | 68,521 | 14 |
-| 7 | | | 66,592 | 15 |
+| 1 | 18,505 | 50 | 94,356 | 11 |
+| 2 | 16,450 | 55 | 69,796 | 14 |
+| 3 | 44,000 | 22 | 171,397 | 6 |
+| 4 | 27,750 | 33 | 116,783 | 9 |
+| 5 | 15,160 | 60 | 69,048 | 14 |
+| 6 | 15,200 | 58 | 68,521 | 14 |
+| 7 | 15,224 | 59 | 66,592 | 15 |
 
 **The Nuance setup:** a local Nuance build with MPE cycle limiting and DMA timing, Aries 2, threads on. Headless run on 2026-12-10 (`tools/run_test.sh`), VSYNC on.
 
