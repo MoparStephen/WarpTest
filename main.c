@@ -6,6 +6,8 @@
  * runs on another MPE, from that MPE's own RAM (tutorial/warp1.a to warp7.a, made
  * linkable side by side by tools/mkwarps.py). Based on the tutorial's Aries main.c.
  *
+ * Written by Claude (Anthropic's AI assistant) for Stephen Anderson; see README.md.
+ *
  * Controls: D-pad Left / Right = previous / next warp, A = one frame per field on / off,
  * B = panel on / off, C-Up = Aries 3 speed on / off (Aries 3 chips only).
  */

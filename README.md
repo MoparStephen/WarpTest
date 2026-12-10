@@ -2,7 +2,7 @@
 
 The seven stages of Jeff Minter's LLAMA warp tutorial in one NUON program, for timing them on real hardware and in emulators.
 
-This is a modification of Jeff Minter's original tutorial series, "Usage and Optimisation of your LLAMA", from the VM Labs NUON SDK (`doc/tutorial/optimize`). The original code was written before the NUON had a BIOS and programs the video hardware directly, so it doesn't run on Aries chips (the NUON in retail players). This version is modified to run on Aries hardware.
+This is a modification of Jeff Minter's original tutorial series, "Usage and Optimisation of your LLAMA", from the VM Labs NUON SDK (`doc/tutorial/optimize`). The original code was written before the NUON had a BIOS and programs the video hardware directly, so it doesn't run on Aries chips (the NUON in retail players). This version is modified to run on Aries hardware, with the help of Claude, an AI assistant (see Credits and AI disclosure below).
 
 The warp code is Jeff's. The only changes are the ones needed to run it under the BIOS and to put all seven stages in one program.
 
@@ -80,7 +80,8 @@ The warps must be assembled with `llama -r19`, as the Makefile does. Without it,
 
 The test defines are listed at the top of `testhooks.c`.
 
-## Credits
+## Credits and AI disclosure
 
-- **Warp code and tutorial:** Jeff Minter, for VM Labs (1997–2001).
-- **Aries port and this test program:** Stephen Anderson.
+- **Warp code and tutorial:** Jeff Minter, for VM Labs. The warp routines in `tutorial/warp1.a` to `warp7.a` are his.
+- **The Aries port** (the changes listed above, including the new `tutorial/video.s` and the frame loop in `main.c`): made with the help of Claude, Anthropic's AI assistant, under Stephen Anderson's direction.
+- **The WarpTest program around it:** written by Claude, not by Stephen. That covers the panel, controls and timing in `main.c`, plus `testhooks.c`, the Makefile and everything in `tools/`. Stephen chose what it should do and tests it on real hardware.
