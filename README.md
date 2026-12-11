@@ -28,7 +28,7 @@ The tutorial pages explain each stage. They are in the SDK at `doc/tutorial/opti
 - the 8-packet bilinear loop;
 - what warp 7's triangle wave does.
 
-The pictures come from `tools/warp_model.py`, a model of the warp code in integer arithmetic that matches the Nuance emulator's frames pixel for pixel. `tools/warp_figures.py` remakes them. `tools/warp_explorer.html` is the same model in a web page for all seven warps: a slider for each register, run/pause/step controls for the frame counter, and each stage of the pixel loop shown for the whole frame. `tools/build_explorer.py` builds it from `warp_explorer.src.html`.
+The pictures come from `tools/warp_model.py`, a model of the warp code in integer arithmetic that matches the Nuance emulator's frames pixel for pixel. `tools/warp_figures.py` remakes them. `tools/warp_explorer.html` ([open it online](https://moparstephen.github.io/WarpTest/tools/warp_explorer.html)) is the same model in a web page for all seven warps: a slider for each register, run/pause/step controls for the frame counter, and each stage of the pixel loop shown for the whole frame. `tools/build_explorer.py` builds it from `warp_explorer.src.html`.
 
 ## Controls
 
