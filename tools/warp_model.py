@@ -1,7 +1,7 @@
-"""Bit-exact model of the warp in Jeff Minter's warp6.a and warp7.a (WarpTest tutorial/).
+"""Bit-exact model of the warps in Jeff Minter's warp1.a to warp7.a (WarpTest tutorial/).
 
 usage:
-  python warp_model.py --warp 6|7 --ctr N [--out frame.png] [--raw frame.raw]
+  python warp_model.py --warp 1..7 --ctr N [--out frame.png] [--raw frame.raw]
   python warp_model.py --warp 7 --match dump.raw     (find the ctr that drew a frame dump)
 
 As a module: params(warp, ctr), source_tile(warp), coords(p), render(p, tile), to_rgb(...).
@@ -33,9 +33,26 @@ def triangle(ctr):
     return abs(t - 0x3FF) - 0x1FF
 
 
+AFFINE = dict(xii=0, yii=0, xss=0, yss=0, xis=0, yis=0, xsss=0, ysss=0, tile=8)
+
+
 def params(warp, ctr):
-    """The registers drawframe sets up, for frame counter ctr (before ctr += 1)."""
-    if warp == 6:
+    """The registers drawframe sets up, for frame counter ctr (before ctr += 1).
+
+    Warps 1-5 step in 16.16 with no higher terms; their xi/yi/xs/ys are kept here
+    in the 8:24 form warps 6-7 use (<< 8, exact), so one coords() serves all seven.
+    Warp 1 scrolls by the field counter: pass that as ctr.
+    """
+    if warp == 1:
+        p = dict(AFFINE, x=ctr << 16, y=ctr << 16,
+                 xi=0x10000 << 8, yi=0, xs=0, ys=0x10000 << 8)
+    elif warp in (2, 3, 4, 5):
+        p = dict(AFFINE, x=ctr << 13, y=ctr << 14,
+                 xi=0x2000 << 8, yi=0x400 << 8, xs=0xC00 << 8, ys=0x1400 << 8)
+        # warp5's pipelined loop pre-increments x and never takes it back (warp6 adds
+        # "sub xi,x" after the loop), so each 64-pixel DMA chunk starts one xi late in u.
+        p["chunk_skip"] = warp == 5
+    elif warp == 6:
         p = dict(x=ctr << 13, y=ctr << 14,
                  xi=0x300000, yi=0x180000, xii=-0x40, yii=-0x10,
                  xs=0xC0000, ys=0x140000,
@@ -50,15 +67,16 @@ def params(warp, ctr):
                  xss=-0x1000, yss=-0x1C00, xis=-0x300, yis=-0x2C0,
                  xsss=0x40, ysss=0x22, tile=16)
     else:
-        raise ValueError("warp must be 6 or 7")
+        raise ValueError("warp must be 1 to 7")
     p["warp"], p["ctr"] = warp, ctr
     return p
 
 
 # --------------------------------------------------------------------------- source tiles
 
-def lfsr_tile():
-    """warp6: 64 pixels from the Graphics Gems 1 shift-register generator, then a red cross."""
+def lfsr_tile(noise=True):
+    """warps 2-6: 64 pixels from the Graphics Gems 1 shift-register generator, then a red cross.
+    warp 1: black ($10808000) under the same cross."""
     mask, r = 0xA3000000, 0xB3725309
     px = []
     for _ in range(64):
@@ -66,7 +84,7 @@ def lfsr_tile():
         r >>= 1
         if bit:
             r ^= mask
-        px.append(r)
+        px.append(r if noise else 0x10808000)
     for i in range(8):
         px[32 + i] = 0x51F05A00          # row 4
         px[4 + 8 * i] = 0x51F05A00       # column 4
@@ -83,7 +101,12 @@ def llama_tile():
 
 
 def source_tile(warp):
-    return lfsr_tile() if warp == 6 else llama_tile()
+    return llama_tile() if warp == 7 else lfsr_tile(noise=warp != 1)
+
+
+def nearest_warp(warp):
+    """Warps 1 and 2 fetch one pixel (ld_p (xy) at the integer position); 3-7 blend four."""
+    return warp in (1, 2)
 
 
 def tile_vectors(tile):
@@ -108,6 +131,7 @@ def coords(p, order=3):
     """
     k = np.arange(W, dtype=np.int64)
     tri = k * (k - 1) // 2
+    ku = k + k // 64 if p.get("chunk_skip") else k     # warp5: u runs one step ahead per chunk
     xii = p["xii"] if order >= 1 else 0
     yii = p["yii"] if order >= 1 else 0
     xss = p["xss"] if order >= 2 else 0
@@ -122,7 +146,7 @@ def coords(p, order=3):
     V = np.empty((H, W), dtype=np.int64)
     for j in range(H):
         xi0, yi0 = xi >> 8, yi >> 8              # asr #8: 8:24 -> 16:16
-        U[j] = x + k * xi0 + xii * tri
+        U[j] = x + ku * xi0 + xii * tri
         V[j] = y + k * yi0 + yii * tri
         x += xs >> 8                             # asr #8,xs,r0 ; add r0,x
         y += ys >> 8
@@ -200,7 +224,7 @@ def compare(frame, dump, skip_panel=True):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--warp", type=int, required=True, choices=(6, 7))
+    ap.add_argument("--warp", type=int, required=True, choices=range(1, 8))
     ap.add_argument("--ctr", type=int, default=0)
     ap.add_argument("--out")
     ap.add_argument("--raw")
@@ -212,14 +236,14 @@ def main():
         dump = load_raw(a.match)
         best = None
         for c in range(a.range):
-            n, total, _ = compare(render(params(a.warp, c), tile), dump)
+            n, total, _ = compare(render(params(a.warp, c), tile, nearest=nearest_warp(a.warp)), dump)
             if best is None or n < best[1]:
                 best = (c, n)
             if n == 0:
                 break
         print(f"best ctr {best[0]}: {best[1]} of {total} pixels differ")
         return
-    frame = render(params(a.warp, a.ctr), tile)
+    frame = render(params(a.warp, a.ctr), tile, nearest=nearest_warp(a.warp))
     if a.raw:
         frame.astype(">u4").tofile(a.raw)
     if a.out:

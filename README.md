@@ -28,7 +28,7 @@ The tutorial pages explain each stage. They are in the SDK at `doc/tutorial/opti
 - the 8-packet bilinear loop;
 - what warp 7's triangle wave does.
 
-The pictures come from `tools/warp_model.py`, a model of the warp code in integer arithmetic that matches the Nuance emulator's frames pixel for pixel. `tools/warp_figures.py` remakes them. `tools/warp_explorer.html` is the same model in a web page, with a slider for each register.
+The pictures come from `tools/warp_model.py`, a model of the warp code in integer arithmetic that matches the Nuance emulator's frames pixel for pixel. `tools/warp_figures.py` remakes them. `tools/warp_explorer.html` is the same model in a web page for all seven warps: a slider for each register, run/pause/step controls for the frame counter, and each stage of the pixel loop shown for the whole frame. `tools/build_explorer.py` builds it from `warp_explorer.src.html`.
 
 ## Controls
 
@@ -95,4 +95,4 @@ The test defines are listed at the top of `testhooks.c`.
 - **Warp code and tutorial:** Jeff Minter, for VM Labs. The warp routines in `tutorial/warp1.a` to `warp7.a` are his.
 - **The Aries port** (the changes listed above, including the new `tutorial/video.s` and the frame loop in `main.c`): made with the help of Claude, Anthropic's AI assistant, under Stephen Anderson's direction.
 - **The WarpTest program around it:** written by Claude, not by Stephen. That covers the panel, controls and timing in `main.c`, plus `testhooks.c`, the Makefile and everything in `tools/`. Stephen chose what it should do and tests it on real hardware.
-- **The deep dive** (`docs/warp_deep_dive.md`, its pictures in `docs/warps/`, `tools/warp_model.py`, `tools/warp_figures.py`, `tools/warp_explorer*.html`): written by Claude at Stephen's request.
+- **The deep dive** (`docs/warp_deep_dive.md`, its pictures in `docs/warps/`, `tools/warp_model.py`, `tools/warp_figures.py`, `tools/warp_explorer*.html`, `tools/build_explorer.py`): written by Claude at Stephen's request.

@@ -12,8 +12,11 @@ does to the picture.
 
 Every picture here comes from `tools/warp_model.py`, a model of the code in integer arithmetic.
 It reproduces the Nuance emulator's output bit for bit: four frame dumps (warp6 at frame counter
-52 and 56, warp7 at 180 and 441) agree in all 69,760 pixels outside WarpTest's panel. Run
-`tools/warp_figures.py` to remake the pictures.
+52 and 56, warp7 at 180 and 441) agree in all 69,760 pixels outside WarpTest's panel. The model
+also covers warps 1 to 5, checked the same way against two dumps of each. Run
+`tools/warp_figures.py` to remake the pictures. `tools/warp_explorer.html` (built by
+`tools/build_explorer.py`) is the same model in a web page, for all seven warps, with each stage
+of the pixel loop shown for the whole frame.
 
 Contents:
 1. [What a warp is](#1-what-a-warp-is)
@@ -375,6 +378,12 @@ The loop runs 64 pixels at a time, the most one DMA can carry. In `rts`'s delay 
 undoes the loop's one-pixel lead. The next chunk carries on exactly, with no drift at the
 boundaries.
 
+warp5, the first pipelined version, has no `sub xi,x`. Its x stays one xi ahead at the end of
+each chunk, so chunk c starts c steps late: u at screen pixel k is `x + (k + k/64)·xi`. The
+Nuance dumps of warp5 show it, and the model matches them only with this term: there is a small
+jump in the picture at x = 64, 128, 192, 256 and 320. (y needs no fix in warp5, as it isn't
+stepped ahead.)
+
 ## 7. warp6: output, DMA and timing
 
 - **Two output buffers.** Pixels go to one of two 256-byte line buffers (`out_buffer` toggles
@@ -534,6 +543,6 @@ draw their warps. NUON effects built on the Object List Renderer inherit it from
 ## Credits and AI disclosure
 
 - **The warp code and tutorial:** Jeff Minter, for VM Labs.
-- **This analysis, the model (`tools/warp_model.py`), the figure script (`tools/warp_figures.py`)
-  and all the pictures:** written by Claude (Anthropic's AI assistant) at Stephen Anderson's request.
+- **This analysis, the model (`tools/warp_model.py`), the figure script (`tools/warp_figures.py`),
+  the explorer page (`tools/warp_explorer*.html`, `tools/build_explorer.py`) and all the pictures:** written by Claude (Anthropic's AI assistant) at Stephen Anderson's request.
   The model was checked against frame dumps from the Nuance emulator.

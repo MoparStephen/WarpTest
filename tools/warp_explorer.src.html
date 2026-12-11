@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Warp explorer</title>
-<meta name="claude:search" content="An interactive model of the bilinear texture warp from the NUON LLAMA tutorial (warp6 and warp7). Sliders change each forward-difference term while a live canvas redraws the warped tile, with the source grid and a scanline's path through the repeating texture. Like a shader playground for a 1990s fixed-point warp effect.">
+<meta name="claude:search" content="An interactive model of the seven texture warps from the NUON LLAMA tutorial, from a plain tiled scroll to the animated bilinear warp. Pick a warp, run, pause or step the frame counter, drag a slider per register, and watch each stage of the pixel pipeline: source coordinates, tile index, blend weights, the two row blends and the result. Like a shader playground for a 1990s fixed-point warp effect.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f4f1e8,#0f2a2e);--ink:light-dark(#102326,#f2efe6);--mute:light-dark(#4c5d60,#a9bcbe);--card:light-dark(#ffffff,#16363b);--line:light-dark(#d9d4c6,#2a4d52);--acc:light-dark(#c2185b,#ffd23f);--sup:light-dark(#00838f,#4fd1dc)}
+:root{color-scheme:light dark;--bg:light-dark(#f4f1e8,#0f2a2e);--ink:light-dark(#102326,#f2efe6);--mute:light-dark(#4c5d60,#a9bcbe);--card:light-dark(#ffffff,#16363b);--line:light-dark(#d9d4c6,#2a4d52);--acc:light-dark(#c2185b,#ffd23f);--sup:light-dark(#00838f,#4fd1dc);--on:#00707a;--onb:light-dark(#00707a,#4fd1dc)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -25,14 +25,15 @@ p{max-width:68ch;margin:0 0 12px}
 .stage canvas{display:block;width:100%;height:auto;image-rendering:pixelated;cursor:crosshair}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
 button,select{font:600 15px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-button[aria-pressed=true]{background:var(--acc);color:light-dark(#fff,#102326);border-color:var(--acc)}
+button[aria-pressed=true]{background:var(--on);color:#fff;border-color:var(--onb)}
+button[aria-pressed=true]:not(.fig)::before{content:"✓ "}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--sup);outline-offset:2px}
+.seg{gap:6px}.seg button{min-width:44px;padding:0 12px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
-.ctl{display:grid;grid-template-columns:5.2em minmax(0,1fr) 7.4em;gap:8px;align-items:center;margin:4px 0}
+.ctl{display:grid;grid-template-columns:4.2em minmax(0,1fr) 10.5em;gap:8px;align-items:center;margin:4px 0}
 .ctl label{font-weight:600;font-family:"Space Grotesk",Inter,sans-serif}
 .ctl output{font:13px/1.2 ui-monospace,Consolas,monospace;color:var(--mute);text-align:right}
-.ctl.off label{opacity:.45}
-input[type=range]{width:100%;height:32px;accent-color:var(--acc)}
+input[type=range]{width:100%;height:32px;accent-color:var(--sup)}
 .grp{font:600 13px Inter,sans-serif;color:var(--mute);margin:12px 0 2px}
 .side{display:grid;gap:16px}
 .paths canvas{width:100%;height:auto;display:block;border-radius:8px;image-rendering:pixelated}
@@ -40,8 +41,23 @@ input[type=range]{width:100%;height:32px;accent-color:var(--acc)}
 .formula b{color:var(--acc);font-weight:600}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px}
 .small{font-size:13px;color:var(--mute)}
+.desc{min-height:3.2em}
 .tw{display:flex;gap:10px;align-items:center}
 .tw canvas{width:96px;height:96px;image-rendering:pixelated;border-radius:6px;border:1px solid var(--line)}
+.strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.fig{display:block;width:100%;height:auto;padding:6px;text-align:left;font-weight:400}
+.fig canvas{display:block;width:100%;height:auto;border-radius:5px;image-rendering:pixelated;background:#000}
+.fig b{display:block;font:600 14px/1.3 "Space Grotesk",Inter,sans-serif;margin-top:6px}
+.fig span{display:block;font-size:13px;line-height:1.35;opacity:.85}
+.fig.dim canvas{opacity:.3}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font:13px/1.45 ui-monospace,Consolas,monospace}
+td,th{padding:3px 8px 3px 0;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+td:first-child,th:first-child{text-align:left;font-family:Inter,sans-serif;font-weight:600}
+th{font:600 13px Inter,sans-serif;color:var(--mute)}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;border:1px solid var(--line)}
+.insp{display:grid;gap:10px}
+.insp canvas{width:120px;height:120px;image-rendering:pixelated;border-radius:6px;border:1px solid var(--line)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -49,17 +65,25 @@ input[type=range]{width:100%;height:32px;accent-color:var(--acc)}
 <header class="band">
  <div class="wrap">
   <h1>Warp explorer</h1>
-  <p class="lead">The bilinear warp from Jeff Minter's LLAMA tutorial (warp6 and warp7 for the NUON), recomputed here in the same fixed-point arithmetic. Every slider is one register of the MPE code; drag one and watch the forward differences bend the tiled source.</p>
+  <p class="lead">The seven warps of Jeff Minter's LLAMA tutorial for the NUON, recomputed here in the same fixed-point arithmetic. They match frames from the Nuance emulator pixel for pixel. Pick a warp, run or step the frame counter, drag a register, and follow each pixel through the pipeline.</p>
  </div>
 </header>
 <main class="band" style="padding-top:0">
  <div class="wrap main">
   <section>
    <div class="stage"><canvas id="scr" width="360" height="240" aria-label="Warped screen, 360 by 240"></canvas></div>
+   <div class="row"><span class="small" id="viewcap"></span><button id="back" hidden>Back to the result</button></div>
+   <div class="row seg" id="warps" role="group" aria-label="Warp"></div>
+   <p class="desc" id="wdesc"></p>
+   <div class="row" role="group" aria-label="Frame counter">
+    <button id="run" aria-pressed="true">Run</button>
+    <button id="pause" aria-pressed="false">Pause</button>
+    <button id="back1" aria-label="Step back one frame">Step −</button>
+    <button id="fwd1" aria-label="Step forward one frame">Step +</button>
+   </div>
+   <div class="ctl"><label for="spd">Speed</label><input type="range" id="spd" min="0" max="100" value="86"><output id="spd_o"></output></div>
+   <div class="ctl"><label for="ctr" id="ctr_l">ctr</label><input type="range" id="ctr" min="0" max="2047" value="0"><output id="ctr_o"></output></div>
    <div class="row">
-    <button id="m6" aria-pressed="true">warp6</button>
-    <button id="m7" aria-pressed="false">warp7</button>
-    <button id="play" aria-pressed="true">Pause</button>
     <button id="grid" aria-pressed="false">Source grid</button>
     <button id="near" aria-pressed="false">Nearest pixel</button>
     <select id="ord" aria-label="Terms used">
@@ -69,30 +93,55 @@ input[type=range]{width:100%;height:32px;accent-color:var(--acc)}
      <option value="0">Affine only</option>
     </select>
    </div>
-   <div class="ctl"><label for="ctr">ctr</label><input type="range" id="ctr" min="0" max="2047" value="0"><output id="ctr_o"></output></div>
-   <p class="small">Click the picture to pick a scanline; its path through the texture is drawn on the right. The model matches the Nuance emulator pixel for pixel.</p>
+   <p class="small">Click the picture to pick a pixel: its scanline's path through the texture, its arithmetic and its line's registers appear on the right. Space runs or pauses; the arrow keys step.</p>
    <div class="formula" id="fx"></div>
+   <div class="panel" style="margin-top:16px">
+    <h2>Line by line</h2>
+    <div class="row">
+     <button id="build" aria-pressed="false">Build</button>
+     <button id="lplay" aria-pressed="false">Play lines</button>
+     <button id="lm" aria-label="Previous line">Line −</button>
+     <button id="lp" aria-label="Next line">Line +</button>
+    </div>
+    <p class="small">Build shows the frame up to the chosen line, as the outer loop leaves it. The registers are their values as that line starts.</p>
+    <div class="scroll"><table id="regs"></table></div>
+   </div>
   </section>
   <aside class="side">
    <div class="panel paths">
     <h2>Scanline <span id="ln">120</span> in the source</h2>
     <canvas id="pth" width="440" height="330" aria-label="Path of the chosen scanline through the repeating tile"></canvas>
-    <p class="small" style="margin:8px 0 0">The tiled source, with the chosen line (accent) and every 24th line (faint). A line that doubles back is the fold.</p>
+    <p class="small" style="margin:8px 0 0">The tiled source, with the chosen line and pixel (accent) and every 24th line (faint). A line that doubles back is the fold.</p>
+   </div>
+   <div class="panel">
+    <h2>Pixel <span id="pxn"></span></h2>
+    <div class="insp"><canvas id="itile" width="192" height="192" aria-label="The tile with the four pixels the blend reads"></canvas><div class="scroll" id="insp"></div></div>
    </div>
    <div class="panel" id="sl"></div>
   </aside>
  </div>
 </main>
+<section class="band" style="padding-top:0">
+ <div class="wrap">
+  <h2>How the frame is built</h2>
+  <p>Each picture is one stage of the pixel loop, for the whole frame. Click one to see it full size above.</p>
+  <div class="strip" id="strip"></div>
+  <h2 style="margin-top:28px">Term by term</h2>
+  <p id="termnote">The same frame with the forward-difference terms added one level at a time. Click one to use that level.</p>
+  <div class="strip" id="terms"></div>
+ </div>
+</section>
 <section class="band">
  <div class="wrap cols">
   <div>
-   <h2>What the code adds</h2>
-   <p>Per pixel the inner loop does <code>u += xi; xi += xii</code> (and the same for v): 8 clock ticks including the bilinear blend. Per line the outer loop does <code>x += xs; xs += xss; xss += xsss; xi += xis</code>. Nothing is multiplied: the code steps a polynomial by forward differences.</p>
-   <p>So u is quadratic along a line and cubic down the screen. When xii pulls xi through zero, u turns round mid-line and the screen shows the texture mirrored: that crease is the fold.</p>
+   <h2>From warp 1 to warp 5</h2>
+   <p>Warps 1 to 5 step u and v by constants in 16.16: <code>u += xi</code> per pixel, <code>x += xs</code> per line. Warp 1 fetches one pixel per screen pixel. Warp 2 double-buffers the output DMA and zooms in, so the tile's pixels show as blocks. Warp 3 blends the four neighbours, and warps 4 and 5 make that loop faster.</p>
+   <p>Warp 5's pipelined loop adds xi to x one pixel early and never takes it back. Each 64-pixel DMA chunk therefore starts one source step late, which leaves a small jump at x = 64, 128, 192, 256 and 320. Warp 6 fixes it with <code>sub xi,x</code> after the loop.</p>
   </div>
   <div>
-   <h2>What warp7 moves</h2>
-   <p>warp7 keeps the loops and replaces xi, yi, xs and ys with a triangle wave of the frame counter, <code>t = |(ctr &amp; 2047) − 1023| − 511</code>, times 30·512, 20·256, 15·256 and 23·512. The curvature terms stay fixed, so near t = 0 only they remain and the llama swells to fill the screen.</p>
+   <h2>What warps 6 and 7 add</h2>
+   <p>Per pixel the inner loop does <code>u += xi; xi += xii</code>, and per line <code>x += xs; xs += xss; xss += xsss; xi += xis</code>. Nothing is multiplied: the code steps a polynomial by forward differences. So u is quadratic along a line and cubic down the screen, and where xii pulls xi through zero, u turns round mid-line: the fold.</p>
+   <p>Warp 7 replaces xi, yi, xs and ys with a triangle wave of the frame counter, <code>t = |(ctr &amp; 2047) − 1023| − 511</code>, times 30·512, 20·256, 15·256 and 23·512.</p>
    <div class="tw"><canvas id="tile" width="16" height="16" aria-label="Source tile"></canvas><span class="small" id="tilecap"></span></div>
   </div>
  </div>
@@ -101,115 +150,233 @@ input[type=range]{width:100%;height:32px;accent-color:var(--acc)}
 {
 const W=360,H=240;
 const LLAMA=[LLAMA_DATA];
-const lfsr=(()=>{let r=0xB3725309>>>0;const m=0xA3000000>>>0,a=[];for(let i=0;i<64;i++){const b=r&1;r=r>>>1;if(b)r=(r^m)>>>0;a.push(r)}for(let i=0;i<8;i++){a[32+i]=0x51F05A00;a[4+8*i]=0x51F05A00}return a})();
-const tiles={6:{n:8,px:lfsr},7:{n:16,px:LLAMA}};
+const lfsr=noise=>{let r=0xB3725309>>>0;const m=0xA3000000>>>0,a=[];for(let i=0;i<64;i++){const b=r&1;r=r>>>1;if(b)r=(r^m)>>>0;a.push(noise?r:0x10808000)}for(let i=0;i<8;i++){a[32+i]=0x51F05A00;a[4+8*i]=0x51F05A00}return a};
+const vec=px=>px.map(v=>[((v>>>24)&255)<<6,(((v>>>16)&255)-128)*64,(((v>>>8)&255)-128)*64]);
+const TILES={black:{n:8,px:lfsr(false),cap:"8x8: black with a red cross"},lfsr:{n:8,px:lfsr(true),cap:"8x8: shift-register noise with a red cross"},llama:{n:16,px:LLAMA,cap:"16x16: the llama"}};
+for(const k in TILES)TILES[k].v=vec(TILES[k].px);
 const tri=c=>Math.abs((c&2047)-1023)-511;
 const asr8=v=>Math.floor(v/256);
+const Z={xii:0,yii:0,xss:0,yss:0,xis:0,yis:0,xsss:0,ysss:0};
+const A5=Object.assign({},Z,{xi:0x2000*256,yi:0x400*256,xs:0xc00*256,ys:0x1400*256});
 const P6={xi:0x300000,yi:0x180000,xii:-0x40,yii:-0x10,xs:0xc0000,ys:0x140000,xss:-0x1000,yss:-0x1c00,xis:-0x300,yis:-0x40,xsss:0x40,ysss:0x22};
-const P7={xii:-0x20,yii:-0x60,xss:-0x1000,yss:-0x1c00,xis:-0x300,yis:-0x2c0,xsss:0x40,ysss:0x22};
+const WARPS={
+ 1:{t:"Initial implementation",tile:"black",near:1,sx:16,sy:16,P:Object.assign({},Z,{xi:0x1000000,yi:0,xs:0,ys:0x1000000}),
+    d:"One source pixel per screen pixel, no warp: an 8x8 tile tiled across the screen and scrolled one pixel per field. Each pixel is a plain fetch from the XY unit, so only the nearest pixel counts."},
+ 2:{t:"Mild tweaking",tile:"lfsr",near:1,sx:13,sy:14,P:A5,
+    d:"Double-buffered output DMA. The tile is now shift-register noise, and steps of 1/8 pixel zoom it in and slant it. Still one pixel per sample, so you see blocks."},
+ 3:{t:"Doing a very cool thing",tile:"lfsr",sx:13,sy:14,P:A5,
+    d:"Bilinear interpolation: each pixel blends four tile pixels, weighted by the top 14 fraction bits of ru and rv. Same steps as warp 2, now smooth."},
+ 4:{t:"Optimising the innermost loop",tile:"lfsr",sx:13,sy:14,P:A5,
+    d:"The same picture as warp 3. The blend is packed into fewer packets with the small-vector instructions."},
+ 5:{t:"Deep optimisation",tile:"lfsr",sx:13,sy:14,P:A5,skip:1,
+    d:"The loop is pipelined over both address units. x is added to one pixel early and never taken back, so each 64-pixel DMA chunk starts one source step late: a small jump at x = 64, 128, 192, 256, 320."},
+ 6:{t:"Adding extra functionality",tile:"lfsr",sx:13,sy:14,P:P6,hi:1,
+    d:"Per-pixel and per-line forward differences turn u and v into polynomials: the warp. The fold appears where xi passes through zero."},
+ 7:{t:"Parameters over time",tile:"llama",sx:15,sy:14,P:Object.assign({},P6,{xii:-0x20,yii:-0x60,yis:-0x2c0}),hi:1,drive:1,
+    d:"A 16x16 llama tile. xi, yi, xs and ys follow a triangle wave of ctr (period 2048 frames); the curvature terms stay fixed."}};
 const DEF=[
- ["xi","per pixel",24,"8:24 u step per pixel",-0x800000,0x800000],
- ["yi","per pixel",24,"8:24 v step per pixel",-0x800000,0x800000],
- ["xii","per pixel",16,"16.16 added to xi each pixel",-0x100,0x100],
- ["yii","per pixel",16,"16.16 added to yi each pixel",-0x100,0x100],
- ["xs","per line",24,"8:24 u step per line",-0x800000,0x800000],
- ["ys","per line",24,"8:24 v step per line",-0x800000,0x800000],
- ["xss","per line",24,"added to xs each line",-0x4000,0x4000],
- ["yss","per line",24,"added to ys each line",-0x4000,0x4000],
- ["xis","per line",24,"added to xi each line",-0x1000,0x1000],
- ["yis","per line",24,"added to yi each line",-0x1000,0x1000],
- ["xsss","per line",24,"added to xss each line",-0x100,0x100],
- ["ysss","per line",24,"added to yss each line",-0x100,0x100]];
-const ORD={xii:1,yii:1,xss:2,yss:2,xis:2,yis:2,xsss:3,ysss:3};
-const DRIVEN=["xi","yi","xs","ys"];
-let mode=6,ctr=0,playing=true,showGrid=false,nearest=false,order=3,line=120;
-const P=Object.assign({},P6);
+ ["xi",24,"u step per pixel"],["yi",24,"v step per pixel"],["xii",16,"added to xi each pixel"],["yii",16,"added to yi each pixel"],
+ ["xs",24,"u step per line"],["ys",24,"v step per line"],["xss",24,"added to xs each line"],["yss",24,"added to ys each line"],
+ ["xis",24,"added to xi each line"],["yis",24,"added to yi each line"],["xsss",24,"added to xss each line"],["ysss",24,"added to yss each line"]];
+const BASE=["xi","yi","xs","ys"],ORD={xii:1,yii:1,xss:2,yss:2,xis:2,yis:2,xsss:3,ysss:3};
+const RNG={xii:0x100,yii:0x100,xss:0x4000,yss:0x4000,xis:0x1000,yis:0x1000,xsss:0x100,ysss:0x100};
+const STAGES=[
+ ["u","u: source x","u ÷ 65536 as colour; white lines are tile edges"],
+ ["v","v: source y","v ÷ 65536 as colour; white lines are tile edges"],
+ ["idx","Tile pixel (iu, iv)","red = iu, green = iv: the integer parts, wrapped by the tile mask"],
+ ["frac","Fractions (fu, fv)","red = fu, green = fv: the top 14 fraction bits, the blend weights"],
+ ["A","Nearest fetch A","the tile pixel at (iu, iv)"],
+ ["top","Top blend","A + (B − A)·fu"],
+ ["bot","Bottom blend","C + (D − C)·fu"],
+ ["fin","Result","top + (bottom − top)·fv"]];
+const TERMS=["Affine only","+ xii, yii","+ xss, yss, xis, yis","+ xsss, ysss"];
+let warp=6,ctr=0,running=true,speed=62,showGrid=false,forceNear=false,order=3,line=120,pix=180,view="fin",build=false,lplay=false,touched={},frameNo=0,UV=null;
+let P={};
 const $=id=>document.getElementById(id);
 const hex=v=>(v<0?"-$":"$")+Math.abs(v).toString(16);
-$("sl").innerHTML='<div class="grp">Per-pixel terms</div>'+DEF.map(([k,g],i)=>(i==4?'<div class="grp">Per-line terms</div>':'')+`<div class="ctl" id="c_${k}"><label for="s_${k}">${k}</label><input type="range" id="s_${k}" min="0" max="1000"><output id="o_${k}"></output></div>`).join('')+'<div class="row"><button id="reset">Reset to the code</button></div>';
-const sl=k=>DEF.find(d=>d[0]==k);
-const toS=(k,v)=>{const d=sl(k);return Math.round((v-d[4])/(d[5]-d[4])*1000)};
-const fromS=(k,s)=>{const d=sl(k);let v=Math.round(d[4]+(d[5]-d[4])*s/1000);const q=d[2]==24?(Math.abs(d[5])>0x10000?0x4000:0x10):1;return Math.round(v/q)*q};
-const params=()=>{const p=Object.assign({},P);if(mode==7){const t=tri(ctr);if(!touched.xi)p.xi=t*30*512;if(!touched.yi)p.yi=t*20*256;if(!touched.xs)p.xs=t*15*256;if(!touched.ys)p.ys=t*23*512}p.x=mode==6?ctr*8192:ctr*32768;p.y=ctr*16384;for(const k in ORD)if(ORD[k]>order)p[k]=0;return p};
-let touched={};
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const mul=(a,f)=>Math.floor(a*f/16384);
+function ycc(y,cr,cb){const Y=(y-16)*255/219,R=(cr-128)*255/224,B=(cb-128)*255/224;return[clamp(Math.round(Y+1.402*R),0,255),clamp(Math.round(Y-.344136*B-.714136*R),0,255),clamp(Math.round(Y+1.772*B),0,255)]}
+const st=o=>[clamp(o[0]>>6,0,255),clamp(o[1]>>6,-128,127)+128,clamp(o[2]>>6,-128,127)+128];
+const rgbOf=o=>{const s=st(o);return ycc(s[0],s[1],s[2])};
+const W_=()=>WARPS[warp];
+const isNear=()=>forceNear||!!W_().near;
+const rng=k=>{if(!BASE.includes(k))return RNG[k];const p=W_().P;return Math.max(0x800000,2*Math.max(...BASE.map(b=>Math.abs(p[b]))))};
+
+function params(o=order){
+ const w=W_(),p=Object.assign({},P);
+ if(w.drive){const t=tri(ctr);if(!touched.xi)p.xi=t*30*512;if(!touched.yi)p.yi=t*20*256;if(!touched.xs)p.xs=t*15*256;if(!touched.ys)p.ys=t*23*512}
+ p.x=ctr*2**w.sx;p.y=ctr*2**w.sy;p.skip=!!w.skip;
+ for(const k in ORD)if(ORD[k]>o)p[k]=0;
+ return p}
 function coords(p){
  const U=new Float64Array(W*H),V=new Float64Array(W*H);
  let x=p.x,y=p.y,xi=p.xi,yi=p.yi,xs=p.xs,ys=p.ys,xss=p.xss,yss=p.yss;
- for(let j=0;j<H;j++){const a=asr8(xi),b=asr8(yi);for(let k=0;k<W;k++){const t=k*(k-1)/2;U[j*W+k]=x+k*a+p.xii*t;V[j*W+k]=y+k*b+p.yii*t}
+ for(let j=0;j<H;j++){const a=asr8(xi),b=asr8(yi);for(let k=0;k<W;k++){const t=k*(k-1)/2,ku=p.skip?k+(k>>6):k;U[j*W+k]=x+ku*a+p.xii*t;V[j*W+k]=y+k*b+p.yii*t}
   x+=asr8(xs);y+=asr8(ys);xs+=xss;ys+=yss;xi+=p.xis;yi+=p.yis;xss+=p.xsss;yss+=p.ysss}
- return [U,V];
-}
-const vec=px=>px.map(v=>[((v>>>24)&255)<<6,(((v>>>16)&255)-128)*64,(((v>>>8)&255)-128)*64]);
-const tv={6:vec(tiles[6].px),7:vec(tiles[7].px)};
-const mul=(a,f)=>Math.floor(a*f/16384);
-const clamp=(v,a,b)=>v<a?a:v>b?b:v;
-function ycc(y,cr,cb){const Y=(y-16)*255/219,R=(cr-128)*255/224,B=(cb-128)*255/224;return[clamp(Math.round(Y+1.402*R),0,255),clamp(Math.round(Y-.344136*B-.714136*R),0,255),clamp(Math.round(Y+1.772*B),0,255)]}
-const scr=$("scr"),g=scr.getContext("2d"),img=g.createImageData(W,H);
-let UV=null;
-function render(){
- const p=params(),T=tiles[mode],n=T.n,m=n-1,vv=tv[mode];UV=coords(p);const[U,V]=UV,d=img.data;
+ return [U,V]}
+function regsAt(p,n){
+ let x=p.x,y=p.y,xi=p.xi,yi=p.yi,xs=p.xs,ys=p.ys,xss=p.xss,yss=p.yss;
+ for(let j=0;j<n;j++){x+=asr8(xs);y+=asr8(ys);xs+=xss;ys+=yss;xi+=p.xis;yi+=p.yis;xss+=p.xsss;yss+=p.ysss}
+ return {x,y,xi,yi,xs,ys,xss,yss}}
+// one pixel through the loop: the same steps as the MPE code, in its order
+function samp(u,v,T,near){
+ const n=T.n,m=n-1,vv=T.v,iu=Math.floor(u/65536)&m,iv=Math.floor(v/65536)&m;
+ const fu=Math.floor((((u%65536)+65536)%65536)/4),fv=Math.floor((((v%65536)+65536)%65536)/4);
+ const A=vv[iv*n+iu];
+ if(near)return{iu,iv,fu,fv,A,fin:A};
+ const B=vv[iv*n+((iu+1)&m)],C=vv[((iv+1)&m)*n+iu],D=vv[((iv+1)&m)*n+((iu+1)&m)];
+ const p2=[0,0,0],p4=[0,0,0],top=[0,0,0],bot=[0,0,0],q=[0,0,0],fin=[0,0,0];
+ for(let c=0;c<3;c++){p2[c]=mul(B[c]-A[c],fu);p4[c]=mul(D[c]-C[c],fu);top[c]=A[c]+p2[c];bot[c]=C[c]+p4[c];q[c]=mul(bot[c]-top[c],fv);fin[c]=top[c]+q[c]}
+ return{iu,iv,fu,fv,A,B,C,D,p2,p4,top,bot,q,fin}}
+const put=(d,i,c)=>{d[i*4]=c[0];d[i*4+1]=c[1];d[i*4+2]=c[2];d[i*4+3]=255};
+const ramp=t=>{const s=[[68,1,84],[33,145,140],[253,231,37]],x=clamp(t,0,1)*2,i=Math.min(1,Math.floor(x)),f=x-i;return s[i].map((a,c)=>Math.round(a+(s[i+1][c]-a)*f))};
+
+const scr=$("scr"),g=scr.getContext("2d"),main=g.createImageData(W,H);
+const S={},SC={},TC=[];
+$("strip").innerHTML=STAGES.map(([k,t,d])=>`<button class="fig" id="f_${k}" aria-pressed="${k=="fin"}"><canvas id="c_${k}" width="${W}" height="${H}"></canvas><b>${t}</b><span id="d_${k}">${d}</span></button>`).join('');
+for(const [k] of STAGES){S[k]=g.createImageData(W,H);SC[k]=$("c_"+k).getContext("2d");$("f_"+k).onclick=()=>{view=k;render(true)}}
+$("terms").innerHTML=TERMS.map((t,o)=>`<button class="fig" id="t_${o}" aria-pressed="false"><canvas id="tc_${o}" width="${W}" height="${H}"></canvas><b>${t}</b></button>`).join('');
+const TI=g.createImageData(W,H);
+TERMS.forEach((t,o)=>{TC[o]=$("tc_"+o).getContext("2d");$("t_"+o).onclick=()=>{order=o;$("ord").value=o;render(true)}});
+
+const edge=(X,i,tu)=>{const a=Math.floor(X[i]/tu);return(i%W>0&&a!=Math.floor(X[i-1]/tu))||(i>=W&&a!=Math.floor(X[i-W]/tu))};
+function shadeFin(U,V,T,near,d){for(let i=0;i<W*H;i++)put(d,i,rgbOf(samp(U[i],V[i],T,near).fin))}
+function render(full){
+ const w=W_(),T=TILES[w.tile],n=T.n,near=isNear(),p=params();
+ UV=coords(p);const[U,V]=UV;
+ const strip=full||view!="fin"||(++frameNo%4==0);
+ let u0=Infinity,u1=-Infinity,v0=Infinity,v1=-Infinity;
+ if(strip)for(let i=0;i<W*H;i++){const u=U[i],v=V[i];if(u<u0)u0=u;if(u>u1)u1=u;if(v<v0)v0=v;if(v>v1)v1=v}
+ const du=Math.max(u1-u0,1),dv=Math.max(v1-v0,1),tu=65536*n;
  for(let i=0;i<W*H;i++){
-  const u=U[i],v=V[i],iu=Math.floor(u/65536)&m,iv=Math.floor(v/65536)&m;
-  const A=vv[iv*n+iu];let o;
-  if(nearest)o=A;else{
-   const B=vv[iv*n+((iu+1)&m)],C=vv[((iv+1)&m)*n+iu],D=vv[((iv+1)&m)*n+((iu+1)&m)];
-   const fu=Math.floor(((u%65536)+65536)%65536/4),fv=Math.floor(((v%65536)+65536)%65536/4);o=[0,0,0];
-   for(let c=0;c<3;c++){const p2=mul(B[c]-A[c],fu),p4=mul(D[c]-C[c],fu),t=A[c]-C[c]+p2;o[c]=A[c]+p2+mul(p4-t,fv)}}
-  const rgb=ycc(clamp(o[0]>>6,0,255),clamp(o[1]>>6,-128,127)+128,clamp(o[2]>>6,-128,127)+128);
-  d[i*4]=rgb[0];d[i*4+1]=rgb[1];d[i*4+2]=rgb[2];d[i*4+3]=255;
-  if(showGrid&&i%W>0&&i>=W){const cu=Math.floor(u/65536),cv=Math.floor(v/65536);
-   if(cu!=Math.floor(U[i-1]/65536)||cu!=Math.floor(U[i-W]/65536)){const k=Math.floor(cu/n)!=Math.floor(U[i-1]/65536/n)||Math.floor(cu/n)!=Math.floor(U[i-W]/65536/n);d[i*4]=255;d[i*4+1]=k?40:110;d[i*4+2]=k?40:110}
-   else if(cv!=Math.floor(V[i-1]/65536)||cv!=Math.floor(V[i-W]/65536)){const k=Math.floor(cv/n)!=Math.floor(V[i-1]/65536/n)||Math.floor(cv/n)!=Math.floor(V[i-W]/65536/n);d[i*4]=k?30:110;d[i*4+1]=k?140:190;d[i*4+2]=255}}
- }
- g.putImageData(img,0,0);
+  const s=samp(U[i],V[i],T,near);put(S.fin.data,i,rgbOf(s.fin));
+  if(!strip)continue;
+  put(S.u.data,i,edge(U,i,tu)?[255,255,255]:ramp((U[i]-u0)/du));
+  put(S.v.data,i,edge(V,i,tu)?[255,255,255]:ramp((V[i]-v0)/dv));
+  put(S.idx.data,i,[Math.round(s.iu*255/(n-1)),Math.round(s.iv*255/(n-1)),70]);
+  put(S.frac.data,i,[s.fu>>6,s.fv>>6,40]);
+  put(S.A.data,i,rgbOf(s.A));
+  if(near){put(S.top.data,i,[0,0,0]);put(S.bot.data,i,[0,0,0])}else{put(S.top.data,i,rgbOf(s.top));put(S.bot.data,i,rgbOf(s.bot))}}
+ // the main canvas: the chosen stage, then the overlays
+ const d=main.data;d.set(S[view].data);
+ if(showGrid)for(let i=W+1;i<W*H;i++){if(i%W==0)continue;const cu=Math.floor(U[i]/65536),cv=Math.floor(V[i]/65536);
+  if(cu!=Math.floor(U[i-1]/65536)||cu!=Math.floor(U[i-W]/65536)){const t=Math.floor(cu/n)!=Math.floor(U[i-1]/65536/n)||Math.floor(cu/n)!=Math.floor(U[i-W]/65536/n);put(d,i,[255,t?40:110,t?40:110])}
+  else if(cv!=Math.floor(V[i-1]/65536)||cv!=Math.floor(V[i-W]/65536)){const t=Math.floor(cv/n)!=Math.floor(V[i-1]/65536/n)||Math.floor(cv/n)!=Math.floor(V[i-W]/65536/n);put(d,i,[t?30:110,t?140:190,255])}}
+ if(build)for(let i=(line+1)*W;i<W*H;i++){d[i*4]=d[i*4]*.15+20;d[i*4+1]=d[i*4+1]*.15+20;d[i*4+2]=d[i*4+2]*.15+24}
+ g.putImageData(main,0,0);
  g.strokeStyle="rgba(255,255,255,.85)";g.setLineDash([4,4]);g.beginPath();g.moveTo(0,line+.5);g.lineTo(W,line+.5);g.stroke();g.setLineDash([]);
- drawPaths(p);showText(p);
+ g.strokeStyle="#fff";g.lineWidth=1.5;g.beginPath();g.arc(pix+.5,line+.5,5,0,7);g.stroke();g.strokeStyle="#000";g.lineWidth=1;g.beginPath();g.arc(pix+.5,line+.5,6.5,0,7);g.stroke();
+ if(strip){
+  for(const [k] of STAGES){SC[k].putImageData(S[k],0,0);$("f_"+k).setAttribute("aria-pressed",k==view);$("f_"+k).classList.toggle("dim",near&&(k=="top"||k=="bot"))}
+  $("d_top").textContent=near?"not used: this warp keeps A":"A + (B − A)·fu";$("d_bot").textContent=near?"not used: this warp keeps A":"C + (D − C)·fu";$("d_fin").textContent=near?"= A":"top + (bottom − top)·fv";
+  $("terms").hidden=!w.hi;$("termnote").textContent=w.hi?"The same frame with the forward-difference terms added one level at a time. Click one to use that level.":"Warps 1 to 5 have no higher terms: u and v are affine (xi, yi per pixel; xs, ys per line).";
+  if(w.hi)for(let o=0;o<4;o++){const[Uo,Vo]=o==order?UV:coords(params(o));shadeFin(Uo,Vo,T,near,TI.data);TC[o].putImageData(TI,0,0);$("t_"+o).setAttribute("aria-pressed",o==order)}}
+ const vc=STAGES.find(s=>s[0]==view);$("viewcap").textContent=view=="fin"?"Showing the result.":`Showing the stage “${vc[1]}”.`;$("back").hidden=view=="fin";
+ drawPaths(p);showText(p);inspect();regTable(p);
 }
 const pth=$("pth"),pg=pth.getContext("2d");
+const tileCanvas=T=>{const c=document.createElement("canvas");c.width=c.height=T.n;const x=c.getContext("2d"),id=x.createImageData(T.n,T.n);T.px.forEach((v,i)=>{const c3=ycc((v>>>24)&255,(v>>>16)&255,(v>>>8)&255);id.data.set([c3[0],c3[1],c3[2],255],i*4)});x.putImageData(id,0,0);return c};
+const accent=()=>getComputedStyle(document.body).getPropertyValue("--acc").trim()||"#ffd23f";
 function drawPaths(p){
- const[U,V]=UV,n=tiles[mode].n,rows=[];for(let j=0;j<H;j+=24)rows.push(j);
+ const[U,V]=UV,T=TILES[W_().tile],n=T.n,rows=[];for(let j=0;j<H;j+=24)rows.push(j);
  let u0=1e18,u1=-1e18,v0=1e18,v1=-1e18;
  for(const j of rows.concat([line]))for(let k=0;k<W;k++){const u=U[j*W+k]/65536,v=V[j*W+k]/65536;u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v)}
  const pad=n/2;u0-=pad;u1+=pad;v0-=pad;v1+=pad;
  const cw=pth.width,ch=pth.height,s=Math.min(cw/(u1-u0),ch/(v1-v0)),ox=(cw-(u1-u0)*s)/2,oy=(ch-(v1-v0)*s)/2;
- const tx=document.createElement("canvas");tx.width=n;tx.height=n;const tg=tx.getContext("2d"),ti=tg.createImageData(n,n);
- tiles[mode].px.forEach((v,i)=>{const c=ycc((v>>>24)&255,(v>>>16)&255,(v>>>8)&255);ti.data.set([c[0],c[1],c[2],255],i*4)});tg.putImageData(ti,0,0);
+ const tx=tileCanvas(T);
  pg.imageSmoothingEnabled=false;pg.fillStyle="#000";pg.fillRect(0,0,cw,ch);pg.globalAlpha=.55;
  for(let a=Math.floor(u0/n)*n;a<u1;a+=n)for(let b=Math.floor(v0/n)*n;b<v1;b+=n)pg.drawImage(tx,ox+(a-u0)*s,oy+(b-v0)*s,n*s+.5,n*s+.5);
  pg.globalAlpha=1;
- const X=u=>ox+(u-u0)*s,Y=v=>oy+(v-v0)*s,css=getComputedStyle(document.body).getPropertyValue("--acc").trim();
+ const X=u=>ox+(u-u0)*s,Y=v=>oy+(v-v0)*s,css=accent();
  const path=(j,col,w)=>{pg.strokeStyle=col;pg.lineWidth=w;pg.beginPath();for(let k=0;k<W;k+=2){const u=U[j*W+k]/65536,v=V[j*W+k]/65536;k?pg.lineTo(X(u),Y(v)):pg.moveTo(X(u),Y(v))}pg.stroke();pg.fillStyle=col;pg.beginPath();pg.arc(X(U[j*W]/65536),Y(V[j*W]/65536),w+2,0,7);pg.fill()};
  rows.forEach(j=>path(j,"rgba(255,255,255,.55)",1.5));
- path(line,css||"#ffd23f",3.5);
- $("ln").textContent=line;
-}
-const out=(k,v)=>{const d=sl(k);return `${hex(v)} = ${(v/2**d[2]).toPrecision(3)} px`};
+ path(line,css,3.5);
+ const i=line*W+pix;pg.strokeStyle="#fff";pg.lineWidth=2;pg.beginPath();pg.arc(X(U[i]/65536),Y(V[i]/65536),7,0,7);pg.stroke();
+ $("ln").textContent=line}
+const sw=o=>{const c=rgbOf(o);return `<span class="sw" style="background:rgb(${c})"></span>`};
+const vv=o=>o.map(x=>(x/64).toFixed(2)).join('</td><td>');
+const itile=$("itile"),ig=itile.getContext("2d");
+function inspect(){
+ const[U,V]=UV,T=TILES[W_().tile],n=T.n,m=n-1,near=isNear(),i=line*W+pix,u=U[i],v=V[i],s=samp(u,v,T,near);
+ $("pxn").textContent=`(${pix}, ${line})`;
+ const r=(name,o,note)=>`<tr><td>${name}</td><td>${sw(o)}</td><td>${vv(o)}</td><td style="text-align:left;font-family:Inter,sans-serif">${note||""}</td></tr>`;
+ let h=`<table><tr><th>step</th><th></th><th>Y</th><th>Cr</th><th>Cb</th><th></th></tr>`;
+ h+=`<tr><td>u</td><td colspan="5" style="text-align:left">${(u/65536).toFixed(4)} → iu ${s.iu}, fu ${(s.fu/16384).toFixed(4)}${W_().skip&&!forceNear?` (k + ${pix>>6} for the chunk)`:""}</td></tr>`;
+ h+=`<tr><td>v</td><td colspan="5" style="text-align:left">${(v/65536).toFixed(4)} → iv ${s.iv}, fv ${(s.fv/16384).toFixed(4)}</td></tr>`;
+ h+=r("A",s.A,`(${s.iu}, ${s.iv})`);
+ if(near)h+=r("result",s.fin,"A as it is");
+ else{h+=r("B",s.B,`(${(s.iu+1)&m}, ${s.iv})`)+r("C",s.C,`(${s.iu}, ${(s.iv+1)&m})`)+r("D",s.D,`(${(s.iu+1)&m}, ${(s.iv+1)&m})`);
+  h+=r("(B−A)·fu",s.p2,"mul_p ru")+r("(D−C)·fu",s.p4,"mul_p ru")+r("top",s.top,"A + …")+r("bottom",s.bot,"C + …")+r("(bot−top)·fv",s.q,"mul_p rv")+r("result",s.fin,"top + …")}
+ $("insp").innerHTML=h+`</table><p class="small" style="margin:6px 0 0">Components in pixel units (the 2.14 value ÷ 64); each product keeps bits 14 and up.</p>`;
+ const z=192/n;ig.imageSmoothingEnabled=false;ig.drawImage(tileCanvas(T),0,0,192,192);
+ const taps=near?[[s.iu,s.iv]]:[[s.iu,s.iv],[(s.iu+1)&m,s.iv],[s.iu,(s.iv+1)&m],[(s.iu+1)&m,(s.iv+1)&m]];
+ for(const[a,b] of taps){ig.strokeStyle="#000";ig.lineWidth=3;ig.strokeRect(a*z+1.5,b*z+1.5,z-3,z-3);ig.strokeStyle="#fff";ig.lineWidth=1.5;ig.strokeRect(a*z+1.5,b*z+1.5,z-3,z-3)}
+ const sx=(s.iu+.5+s.fu/16384)*z,sy=(s.iv+.5+s.fv/16384)*z;ig.fillStyle=accent();ig.beginPath();ig.arc(sx%192,sy%192,4,0,7);ig.fill();ig.strokeStyle="#000";ig.lineWidth=1;ig.stroke()}
+function regTable(p){
+ const w=W_(),R=regsAt(p,line),f16=!w.hi;
+ const rows=(f16?[["x",R.x,16],["y",R.y,16],["xi",R.xi,24],["yi",R.yi,24],["xs",R.xs,24],["ys",R.ys,24]]:
+  [["x",R.x,16],["y",R.y,16],["xi",R.xi,24],["yi",R.yi,24],["xs",R.xs,24],["ys",R.ys,24],["xss",R.xss,24],["yss",R.yss,24]]);
+ $("regs").innerHTML=`<tr><th>line ${line}</th><th>register</th><th>pixels</th></tr>`+rows.map(([k,v,b])=>{const reg=b==24&&f16?asr8(v):v,fmt=b==24&&!f16?"8:24":"16.16";return `<tr><td>${k}</td><td>${hex(reg)} <span class="small">${fmt}</span></td><td>${(v/2**b).toFixed(5)}</td></tr>`}).join('')}
+const out=(k,v,b)=>{const f16=!W_().hi&&BASE.includes(k);return `${hex(f16?asr8(v):v)} = ${(v/2**b).toPrecision(3)} px`};
+function buildSliders(){
+ const w=W_(),keys=DEF.filter(([k])=>w.hi||BASE.includes(k));
+ $("sl").innerHTML=`<h2>Registers</h2><div class="grp">Per pixel</div>`+keys.map(([k,b,t],i)=>(k=="xs"?'<div class="grp">Per line</div>':'')+`<div class="ctl" id="cc_${k}" title="${t}"><label for="s_${k}">${k}</label><input type="range" id="s_${k}" min="0" max="1000"><output id="o_${k}"></output></div>`).join('')+'<div class="row"><button id="reset">Reset to the code</button></div>';
+ for(const [k] of keys)$("s_"+k).addEventListener("input",e=>{const R=rng(k),b=DEF.find(d=>d[0]==k)[1];let v=Math.round(-R+2*R*e.target.value/1000);const q=b==24?(R>0x10000?0x4000:0x10):1;P[k]=Math.round(v/q)*q;touched[k]=true;render(true)});
+ $("reset").onclick=()=>setWarp(warp)}
 function showText(p){
- for(const [k] of DEF){const v=p[k];$("s_"+k).value=toS(k,v);$("o_"+k).textContent=out(k,v);
-  const driven=mode==7&&DRIVEN.includes(k)&&!touched[k];$("c_"+k).classList.toggle("off",ORD[k]>order);$("s_"+k).title=driven?"driven by t in warp7":""}
- const t=tri(ctr);$("ctr_o").textContent=mode==7?`${ctr}  t=${t}`:`${ctr}`;$("ctr").value=ctr;
+ const w=W_();
+ for(const [k,b] of DEF){const el=$("s_"+k);if(!el)continue;const R=rng(k),v=p[k];el.value=Math.round((v+R)/(2*R)*1000);$("o_"+k).textContent=out(k,v,b);$("cc_"+k).style.opacity=ORD[k]>order?.45:1;el.title=w.drive&&BASE.includes(k)&&!touched[k]?"driven by t in warp 7":""}
+ const t=tri(ctr);$("ctr_o").textContent=w.drive?`${ctr}  t=${t}`:`${ctr}`;$("ctr").value=ctr;$("ctr_l").textContent=warp==1?"fields":"ctr";
  const j=line,[U,V]=UV,xi0=asr8(p.xi+j*p.xis)/65536,fold=p.xii?(-asr8(p.xi+j*p.xis)/p.xii):Infinity;
- $("fx").innerHTML=`line ${j}:  u(k) = <b>${(U[j*W]/65536).toFixed(3)}</b> + k·<b>${xi0.toFixed(5)}</b> ${p.xii<0?"−":"+"} <b>${Math.abs(p.xii/65536).toFixed(6)}</b>·k(k−1)/2\n`+
-  `         v(k) = <b>${(V[j*W]/65536).toFixed(3)}</b> + k·<b>${(asr8(p.yi+j*p.yis)/65536).toFixed(5)}</b> ${p.yii<0?"−":"+"} <b>${Math.abs(p.yii/65536).toFixed(6)}</b>·k(k−1)/2\n`+
-  `u turns round at k = ${isFinite(fold)&&fold>0&&fold<W?Math.round(fold)+"  (on screen: a fold)":isFinite(fold)?Math.round(fold)+"  (off screen)":"never"}\n`+
-  `scroll: x = ctr·${mode==6?"1/8":"1/2"} px, y = ctr·1/4 px${mode==7?`    t = ${t}`:""}`;
-}
-function setMode(m){mode=m;touched={};Object.assign(P,m==6?P6:Object.assign({},P6,P7));$("m6").setAttribute("aria-pressed",m==6);$("m7").setAttribute("aria-pressed",m==7);
- const tc=$("tile");tc.width=tc.height=tiles[m].n;const c2=tc.getContext("2d"),id=c2.createImageData(tiles[m].n,tiles[m].n);tiles[m].px.forEach((v,i)=>{const c=ycc((v>>>24)&255,(v>>>16)&255,(v>>>8)&255);id.data.set([c[0],c[1],c[2],255],i*4)});c2.putImageData(id,0,0);
- $("tilecap").textContent=m==6?"warp6: 8x8 shift-register noise with a red cross":"warp7: the 16x16 llama";render()}
-for(const [k] of DEF)$("s_"+k).addEventListener("input",e=>{P[k]=fromS(k,+e.target.value);touched[k]=true;render()});
-$("reset").onclick=()=>setMode(mode);
-$("m6").onclick=()=>setMode(6);$("m7").onclick=()=>setMode(7);
-$("ctr").addEventListener("input",e=>{ctr=+e.target.value;render()});
-$("play").onclick=e=>{playing=!playing;e.target.setAttribute("aria-pressed",playing);e.target.textContent=playing?"Pause":"Play";if(playing)tick()};
-$("grid").onclick=e=>{showGrid=!showGrid;e.target.setAttribute("aria-pressed",showGrid);render()};
-$("near").onclick=e=>{nearest=!nearest;e.target.setAttribute("aria-pressed",nearest);render()};
-$("ord").onchange=e=>{order=+e.target.value;render()};
-scr.addEventListener("click",e=>{const r=scr.getBoundingClientRect();line=clamp(Math.floor((e.clientY-r.top)/r.height*H),0,H-1);render()});
-let last=0;
-function tick(ts){if(!playing)return;if(!ts||ts-last>=16){last=ts||0;ctr=(ctr+(mode==7?2:1))&2047;render()}requestAnimationFrame(tick)}
-if(matchMedia("(prefers-reduced-motion: reduce)").matches){playing=false;$("play").setAttribute("aria-pressed",false);$("play").textContent="Play"}
-setMode(6);if(playing)requestAnimationFrame(tick);
+ const q=(c,d)=>c?` ${c<0?"−":"+"} <b>${Math.abs(c/65536).toFixed(6)}</b>·k(k−1)/2`:"";
+ $("fx").innerHTML=`line ${j}:  u(k) = <b>${(U[j*W]/65536).toFixed(3)}</b> + ${w.skip?"(k + k÷64)":"k"}·<b>${xi0.toFixed(5)}</b>${q(p.xii)}\n`+
+  `         v(k) = <b>${(V[j*W]/65536).toFixed(3)}</b> + k·<b>${(asr8(p.yi+j*p.yis)/65536).toFixed(5)}</b>${q(p.yii)}\n`+
+  (w.hi?`u turns round at k = ${isFinite(fold)&&fold>0&&fold<W?Math.round(fold)+"  (on screen: a fold)":isFinite(fold)?Math.round(fold)+"  (off screen)":"never"}\n`:"")+
+  `scroll: x = ${warp==1?"fields":"ctr"}·${{16:"1",13:"1/8",15:"1/2",14:"1/4"}[w.sx]} px, y = ${warp==1?"fields":"ctr"}·${{16:"1",14:"1/4"}[w.sy]} px${w.drive?`    t = ${t}`:""}`}
+function setWarp(m){
+ warp=m;touched={};P=Object.assign({},WARPS[m].P);
+ for(let i=1;i<=7;i++)$("w"+i).setAttribute("aria-pressed",i==m);
+ $("wdesc").textContent=`Warp ${m}, ${WARPS[m].t}. ${WARPS[m].d}`;
+ const T=TILES[WARPS[m].tile],tc=$("tile");tc.width=tc.height=T.n;tc.getContext("2d").drawImage(tileCanvas(T),0,0);$("tilecap").textContent=`Warp ${m}'s tile, ${T.cap}`;
+ if(!WARPS[m].hi&&order<3){order=3;$("ord").value=3}
+ $("ord").disabled=!WARPS[m].hi;
+ buildSliders();render(true)}
+$("warps").innerHTML=[1,2,3,4,5,6,7].map(i=>`<button id="w${i}" aria-pressed="false" title="${WARPS[i].t}">warp ${i}</button>`).join('');
+for(let i=1;i<=7;i++)$("w"+i).onclick=()=>setWarp(i);
+// the frame counter
+const spd=v=>Math.max(1,Math.round(Math.exp(Math.log(120)*v/100)));
+function setRun(r){running=r;$("run").setAttribute("aria-pressed",r);$("pause").setAttribute("aria-pressed",!r);if(r)kick()}
+function step(d){setRun(false);ctr=(ctr+d)&2047;render(true)}
+$("run").onclick=()=>setRun(true);$("pause").onclick=()=>{setRun(false);render(true)};
+$("back1").onclick=()=>step(-1);$("fwd1").onclick=()=>step(1);
+$("spd").addEventListener("input",e=>{speed=spd(+e.target.value);$("spd_o").textContent=`${speed} /s`});
+$("ctr").addEventListener("input",e=>{ctr=+e.target.value;render(true)});
+$("grid").onclick=e=>{showGrid=!showGrid;e.currentTarget.setAttribute("aria-pressed",showGrid);render(true)};
+$("near").onclick=e=>{forceNear=!forceNear;e.currentTarget.setAttribute("aria-pressed",forceNear);render(true)};
+$("ord").onchange=e=>{order=+e.target.value;render(true)};
+$("back").onclick=()=>{view="fin";render(true)};
+scr.addEventListener("click",e=>{const r=scr.getBoundingClientRect();line=clamp(Math.floor((e.clientY-r.top)/r.height*H),0,H-1);pix=clamp(Math.floor((e.clientX-r.left)/r.width*W),0,W-1);render(true)});
+// line by line
+const setLine=j=>{line=clamp(j,0,H-1);render(true)};
+$("build").onclick=e=>{build=!build;e.currentTarget.setAttribute("aria-pressed",build);render(true)};
+$("lplay").onclick=e=>{lplay=!lplay;e.currentTarget.setAttribute("aria-pressed",lplay);if(lplay){if(!build){build=true;$("build").setAttribute("aria-pressed",true)}if(line>=H-1)line=0;setRun(false);kick()}};
+$("lm").onclick=()=>setLine(line-1);$("lp").onclick=()=>setLine(line+1);
+document.addEventListener("keydown",e=>{const t=e.target.tagName;if(t=="INPUT"||t=="SELECT"||t=="TEXTAREA")return;
+ if(e.key==" "&&t!="BUTTON"){e.preventDefault();setRun(!running);if(!running)render(true)}
+ else if(e.key=="ArrowRight"){e.preventDefault();step(1)}else if(e.key=="ArrowLeft"){e.preventDefault();step(-1)}});
+let last=0,acc=0,raf=0;
+function kick(){if(!raf){last=0;raf=requestAnimationFrame(tick)}}
+function tick(ts){
+ raf=0;if(!running&&!lplay)return;
+ const dt=last?Math.min(ts-last,100):16;last=ts;let ch=false;
+ if(running){acc+=dt*speed/1000;const k=Math.floor(acc);if(k){acc-=k;ctr=(ctr+k)&2047;ch=true}}
+ if(lplay){line++;if(line>=H-1){line=H-1;lplay=false;$("lplay").setAttribute("aria-pressed",false)}ch=true}
+ if(ch)render(false);
+ raf=requestAnimationFrame(tick)}
+$("spd_o").textContent=`${speed} /s`;
+if(matchMedia("(prefers-reduced-motion: reduce)").matches)running=false;
+setRun(running);setWarp(6);
 }
 </script>
 </body>
