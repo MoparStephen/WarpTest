@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warp explorer</title>
+<meta name="claude:search" content="An interactive model of the bilinear texture warp from the NUON LLAMA tutorial (warp6 and warp7). Sliders change each forward-difference term while a live canvas redraws the warped tile, with the source grid and a scanline's path through the repeating texture. Like a shader playground for a 1990s fixed-point warp effect.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1e8,#0f2a2e);--ink:light-dark(#102326,#f2efe6);--mute:light-dark(#4c5d60,#a9bcbe);--card:light-dark(#ffffff,#16363b);--line:light-dark(#d9d4c6,#2a4d52);--acc:light-dark(#c2185b,#ffd23f);--sup:light-dark(#00838f,#4fd1dc)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:700 clamp(32px,4.4vw,50px)/1.05 "Space Grotesk",Inter,sans-serif;margin:0 0 8px}
+h2{font:700 24px/1.15 "Space Grotesk",Inter,sans-serif;margin:0 0 10px}
+p{max-width:68ch;margin:0 0 12px}
+.lead{color:var(--mute);font-size:17px}
+.main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.stage{background:#000;border-radius:10px;overflow:hidden;position:relative}
+.stage canvas{display:block;width:100%;height:auto;image-rendering:pixelated;cursor:crosshair}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+button,select{font:600 15px Inter,sans-serif;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--acc);color:light-dark(#fff,#102326);border-color:var(--acc)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--sup);outline-offset:2px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.ctl{display:grid;grid-template-columns:5.2em minmax(0,1fr) 7.4em;gap:8px;align-items:center;margin:4px 0}
+.ctl label{font-weight:600;font-family:"Space Grotesk",Inter,sans-serif}
+.ctl output{font:13px/1.2 ui-monospace,Consolas,monospace;color:var(--mute);text-align:right}
+.ctl.off label{opacity:.45}
+input[type=range]{width:100%;height:32px;accent-color:var(--acc)}
+.grp{font:600 13px Inter,sans-serif;color:var(--mute);margin:12px 0 2px}
+.side{display:grid;gap:16px}
+.paths canvas{width:100%;height:auto;display:block;border-radius:8px;image-rendering:pixelated}
+.formula{font:14px/1.6 ui-monospace,Consolas,monospace;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow-x:auto;white-space:pre}
+.formula b{color:var(--acc);font-weight:600}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px}
+.small{font-size:13px;color:var(--mute)}
+.tw{display:flex;gap:10px;align-items:center}
+.tw canvas{width:96px;height:96px;image-rendering:pixelated;border-radius:6px;border:1px solid var(--line)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <h1>Warp explorer</h1>
+  <p class="lead">The bilinear warp from Jeff Minter's LLAMA tutorial (warp6 and warp7 for the NUON), recomputed here in the same fixed-point arithmetic. Every slider is one register of the MPE code; drag one and watch the forward differences bend the tiled source.</p>
+ </div>
+</header>
+<main class="band" style="padding-top:0">
+ <div class="wrap main">
+  <section>
+   <div class="stage"><canvas id="scr" width="360" height="240" aria-label="Warped screen, 360 by 240"></canvas></div>
+   <div class="row">
+    <button id="m6" aria-pressed="true">warp6</button>
+    <button id="m7" aria-pressed="false">warp7</button>
+    <button id="play" aria-pressed="true">Pause</button>
+    <button id="grid" aria-pressed="false">Source grid</button>
+    <button id="near" aria-pressed="false">Nearest pixel</button>
+    <select id="ord" aria-label="Terms used">
+     <option value="3">All terms</option>
+     <option value="2">Up to xss, xis</option>
+     <option value="1">Up to xii</option>
+     <option value="0">Affine only</option>
+    </select>
+   </div>
+   <div class="ctl"><label for="ctr">ctr</label><input type="range" id="ctr" min="0" max="2047" value="0"><output id="ctr_o"></output></div>
+   <p class="small">Click the picture to pick a scanline; its path through the texture is drawn on the right. The model matches the Nuance emulator pixel for pixel.</p>
+   <div class="formula" id="fx"></div>
+  </section>
+  <aside class="side">
+   <div class="panel paths">
+    <h2>Scanline <span id="ln">120</span> in the source</h2>
+    <canvas id="pth" width="440" height="330" aria-label="Path of the chosen scanline through the repeating tile"></canvas>
+    <p class="small" style="margin:8px 0 0">The tiled source, with the chosen line (accent) and every 24th line (faint). A line that doubles back is the fold.</p>
+   </div>
+   <div class="panel" id="sl"></div>
+  </aside>
+ </div>
+</main>
+<section class="band">
+ <div class="wrap cols">
+  <div>
+   <h2>What the code adds</h2>
+   <p>Per pixel the inner loop does <code>u += xi; xi += xii</code> (and the same for v): 8 clock ticks including the bilinear blend. Per line the outer loop does <code>x += xs; xs += xss; xss += xsss; xi += xis</code>. Nothing is multiplied: the code steps a polynomial by forward differences.</p>
+   <p>So u is quadratic along a line and cubic down the screen. When xii pulls xi through zero, u turns round mid-line and the screen shows the texture mirrored: that crease is the fold.</p>
+  </div>
+  <div>
+   <h2>What warp7 moves</h2>
+   <p>warp7 keeps the loops and replaces xi, yi, xs and ys with a triangle wave of the frame counter, <code>t = |(ctr &amp; 2047) − 1023| − 511</code>, times 30·512, 20·256, 15·256 and 23·512. The curvature terms stay fixed, so near t = 0 only they remain and the llama swells to fill the screen.</p>
+   <div class="tw"><canvas id="tile" width="16" height="16" aria-label="Source tile"></canvas><span class="small" id="tilecap"></span></div>
+  </div>
+ </div>
+</section>
+<script>
+{
+const W=360,H=240;
+const LLAMA=[0x59979e10,0x55808010,0x9eb72f10,0x30808010,0x55808010,0x30808010,0x42808010,0x30808010,0x42808010,0x49a89a10,0x42808010,0x3a6fc510,0x42808010,0x49a89a10,0x42808010,0x55808010,0x5877c710,0x59979e10,0x30808010,0xc19d1b10,0x42808010,0x70808010,0x55808010,0x55808010,0x55808010,0x42808010,0x5db7a310,0x8773b710,0x5db7a310,0x42808010,0x55808010,0x59979e10,0x59979e10,0x42808010,0x9eb72f10,0xc19d1b10,0xc9871710,0x42808010,0x55808010,0x70808010,0x30808010,0x3a6fc510,0x8773b710,0xf2808010,0x8773b710,0x3a6fc510,0x70808010,0x42808010,0x42808010,0x62e25110,0x9eb72f10,0xc19d1b10,0xc9871710,0x55808010,0x30808010,0x42808010,0x55808010,0x42808010,0x5db7a310,0x8773b710,0x5db7a310,0x42808010,0x30808010,0x55808010,0x55808010,0x30808010,0x42808010,0xc19d1b10,0xc9871710,0x30808010,0x70808010,0x30808010,0x30808010,0x49a89a10,0x42808010,0x3a6fc510,0x42808010,0x49a89a10,0x42808010,0x70808010,0x70808010,0x55808010,0x55808010,0xc19d1b10,0xc9871710,0x30808010,0x30808010,0x70808010,0x42808010,0x30808010,0x42808010,0x42808010,0x70808010,0x30808010,0x55808010,0x42808010,0x42808010,0x30808010,0x42808010,0xc19d1b10,0xc9871710,0xb8692110,0x55808010,0x42808010,0x30808010,0x70808010,0x30808010,0x55808010,0x485ee010,0x4c96db10,0x57a8d510,0x42808010,0x42808010,0x70808010,0x42808010,0xc19d1b10,0xc9871710,0xb8692110,0x9f423110,0x9c226710,0xa8178d10,0xa51ca910,0x892fba10,0x6b46cb10,0x485ee010,0x4c96db10,0x42808010,0x6cccc710,0x42808010,0x55808010,0x42808010,0xc19d1b10,0xc9871710,0xb8692110,0x9f423110,0x9c226710,0xa8178d10,0xa51ca910,0x892fba10,0x6b46cb10,0x485ee010,0x4c96db10,0x30808010,0x42808010,0x55808010,0x30808010,0x70808010,0x42808010,0xc9871710,0xb8692110,0x9f423110,0x9c226710,0xa8178d10,0xa51ca910,0x892fba10,0x6b46cb10,0x485ee010,0x4c96db10,0x42808010,0x55808010,0x30808010,0x42808010,0x30808010,0x55808010,0xc9871710,0xb8692110,0x9f423110,0x9c226710,0xa8178d10,0xa51ca910,0x892fba10,0x6b46cb10,0x485ee010,0x4c96db10,0x70808010,0x55808010,0x30808010,0x8b808010,0x30808010,0x30808010,0x42808010,0xb8692110,0x9f423110,0x9c226710,0xa8178d10,0xa51ca910,0x30808010,0x55808010,0x42808010,0x4c96db10,0x30808010,0x42808010,0x8b808010,0xf2808010,0x8b808010,0x30808010,0x70808010,0xb8692110,0x30808010,0x42808010,0x30808010,0x42808010,0x30808010,0x42808010,0x70808010,0x4c96db10,0x42808010,0x70808010,0x42808010,0x8b808010,0x30808010,0x42808010,0x30808010,0xb8692110,0x42808010,0x70808010,0x30808010,0xc3852f10,0x50bd7f10,0xc3852f10,0x42808010,0x4c96db10,0x55808010,0x42808010,0x30808010,0x30808010,0x42808010,0x70808010,0x30808010,0xb8692110,0x30808010,0x42808010,0x70808010,0x50bd7f10,0x94843d10,0x50bd7f10,0x30808010,0x4c96db10,0x42808010,0x55808010,0x42808010,0x70808010,0x30808010,0x30808010,0xc9871710,0xb8692110,0x70808010,0x30808010,0x30808010,0xc3852f10,0x50bd7f10,0xc3852f10,0x485ee010,0x4c96db10,0x55808010,0x42808010];
+const lfsr=(()=>{let r=0xB3725309>>>0;const m=0xA3000000>>>0,a=[];for(let i=0;i<64;i++){const b=r&1;r=r>>>1;if(b)r=(r^m)>>>0;a.push(r)}for(let i=0;i<8;i++){a[32+i]=0x51F05A00;a[4+8*i]=0x51F05A00}return a})();
+const tiles={6:{n:8,px:lfsr},7:{n:16,px:LLAMA}};
+const tri=c=>Math.abs((c&2047)-1023)-511;
+const asr8=v=>Math.floor(v/256);
+const P6={xi:0x300000,yi:0x180000,xii:-0x40,yii:-0x10,xs:0xc0000,ys:0x140000,xss:-0x1000,yss:-0x1c00,xis:-0x300,yis:-0x40,xsss:0x40,ysss:0x22};
+const P7={xii:-0x20,yii:-0x60,xss:-0x1000,yss:-0x1c00,xis:-0x300,yis:-0x2c0,xsss:0x40,ysss:0x22};
+const DEF=[
+ ["xi","per pixel",24,"8:24 u step per pixel",-0x800000,0x800000],
+ ["yi","per pixel",24,"8:24 v step per pixel",-0x800000,0x800000],
+ ["xii","per pixel",16,"16.16 added to xi each pixel",-0x100,0x100],
+ ["yii","per pixel",16,"16.16 added to yi each pixel",-0x100,0x100],
+ ["xs","per line",24,"8:24 u step per line",-0x800000,0x800000],
+ ["ys","per line",24,"8:24 v step per line",-0x800000,0x800000],
+ ["xss","per line",24,"added to xs each line",-0x4000,0x4000],
+ ["yss","per line",24,"added to ys each line",-0x4000,0x4000],
+ ["xis","per line",24,"added to xi each line",-0x1000,0x1000],
+ ["yis","per line",24,"added to yi each line",-0x1000,0x1000],
+ ["xsss","per line",24,"added to xss each line",-0x100,0x100],
+ ["ysss","per line",24,"added to yss each line",-0x100,0x100]];
+const ORD={xii:1,yii:1,xss:2,yss:2,xis:2,yis:2,xsss:3,ysss:3};
+const DRIVEN=["xi","yi","xs","ys"];
+let mode=6,ctr=0,playing=true,showGrid=false,nearest=false,order=3,line=120;
+const P=Object.assign({},P6);
+const $=id=>document.getElementById(id);
+const hex=v=>(v<0?"-$":"$")+Math.abs(v).toString(16);
+$("sl").innerHTML='<div class="grp">Per-pixel terms</div>'+DEF.map(([k,g],i)=>(i==4?'<div class="grp">Per-line terms</div>':'')+`<div class="ctl" id="c_${k}"><label for="s_${k}">${k}</label><input type="range" id="s_${k}" min="0" max="1000"><output id="o_${k}"></output></div>`).join('')+'<div class="row"><button id="reset">Reset to the code</button></div>';
+const sl=k=>DEF.find(d=>d[0]==k);
+const toS=(k,v)=>{const d=sl(k);return Math.round((v-d[4])/(d[5]-d[4])*1000)};
+const fromS=(k,s)=>{const d=sl(k);let v=Math.round(d[4]+(d[5]-d[4])*s/1000);const q=d[2]==24?(Math.abs(d[5])>0x10000?0x4000:0x10):1;return Math.round(v/q)*q};
+const params=()=>{const p=Object.assign({},P);if(mode==7){const t=tri(ctr);if(!touched.xi)p.xi=t*30*512;if(!touched.yi)p.yi=t*20*256;if(!touched.xs)p.xs=t*15*256;if(!touched.ys)p.ys=t*23*512}p.x=mode==6?ctr*8192:ctr*32768;p.y=ctr*16384;for(const k in ORD)if(ORD[k]>order)p[k]=0;return p};
+let touched={};
+function coords(p){
+ const U=new Float64Array(W*H),V=new Float64Array(W*H);
+ let x=p.x,y=p.y,xi=p.xi,yi=p.yi,xs=p.xs,ys=p.ys,xss=p.xss,yss=p.yss;
+ for(let j=0;j<H;j++){const a=asr8(xi),b=asr8(yi);for(let k=0;k<W;k++){const t=k*(k-1)/2;U[j*W+k]=x+k*a+p.xii*t;V[j*W+k]=y+k*b+p.yii*t}
+  x+=asr8(xs);y+=asr8(ys);xs+=xss;ys+=yss;xi+=p.xis;yi+=p.yis;xss+=p.xsss;yss+=p.ysss}
+ return [U,V];
+}
+const vec=px=>px.map(v=>[((v>>>24)&255)<<6,(((v>>>16)&255)-128)*64,(((v>>>8)&255)-128)*64]);
+const tv={6:vec(tiles[6].px),7:vec(tiles[7].px)};
+const mul=(a,f)=>Math.floor(a*f/16384);
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+function ycc(y,cr,cb){const Y=(y-16)*255/219,R=(cr-128)*255/224,B=(cb-128)*255/224;return[clamp(Math.round(Y+1.402*R),0,255),clamp(Math.round(Y-.344136*B-.714136*R),0,255),clamp(Math.round(Y+1.772*B),0,255)]}
+const scr=$("scr"),g=scr.getContext("2d"),img=g.createImageData(W,H);
+let UV=null;
+function render(){
+ const p=params(),T=tiles[mode],n=T.n,m=n-1,vv=tv[mode];UV=coords(p);const[U,V]=UV,d=img.data;
+ for(let i=0;i<W*H;i++){
+  const u=U[i],v=V[i],iu=Math.floor(u/65536)&m,iv=Math.floor(v/65536)&m;
+  const A=vv[iv*n+iu];let o;
+  if(nearest)o=A;else{
+   const B=vv[iv*n+((iu+1)&m)],C=vv[((iv+1)&m)*n+iu],D=vv[((iv+1)&m)*n+((iu+1)&m)];
+   const fu=Math.floor(((u%65536)+65536)%65536/4),fv=Math.floor(((v%65536)+65536)%65536/4);o=[0,0,0];
+   for(let c=0;c<3;c++){const p2=mul(B[c]-A[c],fu),p4=mul(D[c]-C[c],fu),t=A[c]-C[c]+p2;o[c]=A[c]+p2+mul(p4-t,fv)}}
+  const rgb=ycc(clamp(o[0]>>6,0,255),clamp(o[1]>>6,-128,127)+128,clamp(o[2]>>6,-128,127)+128);
+  d[i*4]=rgb[0];d[i*4+1]=rgb[1];d[i*4+2]=rgb[2];d[i*4+3]=255;
+  if(showGrid&&i%W>0&&i>=W){const cu=Math.floor(u/65536),cv=Math.floor(v/65536);
+   if(cu!=Math.floor(U[i-1]/65536)||cu!=Math.floor(U[i-W]/65536)){const k=Math.floor(cu/n)!=Math.floor(U[i-1]/65536/n)||Math.floor(cu/n)!=Math.floor(U[i-W]/65536/n);d[i*4]=255;d[i*4+1]=k?40:110;d[i*4+2]=k?40:110}
+   else if(cv!=Math.floor(V[i-1]/65536)||cv!=Math.floor(V[i-W]/65536)){const k=Math.floor(cv/n)!=Math.floor(V[i-1]/65536/n)||Math.floor(cv/n)!=Math.floor(V[i-W]/65536/n);d[i*4]=k?30:110;d[i*4+1]=k?140:190;d[i*4+2]=255}}
+ }
+ g.putImageData(img,0,0);
+ g.strokeStyle="rgba(255,255,255,.85)";g.setLineDash([4,4]);g.beginPath();g.moveTo(0,line+.5);g.lineTo(W,line+.5);g.stroke();g.setLineDash([]);
+ drawPaths(p);showText(p);
+}
+const pth=$("pth"),pg=pth.getContext("2d");
+function drawPaths(p){
+ const[U,V]=UV,n=tiles[mode].n,rows=[];for(let j=0;j<H;j+=24)rows.push(j);
+ let u0=1e18,u1=-1e18,v0=1e18,v1=-1e18;
+ for(const j of rows.concat([line]))for(let k=0;k<W;k++){const u=U[j*W+k]/65536,v=V[j*W+k]/65536;u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v)}
+ const pad=n/2;u0-=pad;u1+=pad;v0-=pad;v1+=pad;
+ const cw=pth.width,ch=pth.height,s=Math.min(cw/(u1-u0),ch/(v1-v0)),ox=(cw-(u1-u0)*s)/2,oy=(ch-(v1-v0)*s)/2;
+ const tx=document.createElement("canvas");tx.width=n;tx.height=n;const tg=tx.getContext("2d"),ti=tg.createImageData(n,n);
+ tiles[mode].px.forEach((v,i)=>{const c=ycc((v>>>24)&255,(v>>>16)&255,(v>>>8)&255);ti.data.set([c[0],c[1],c[2],255],i*4)});tg.putImageData(ti,0,0);
+ pg.imageSmoothingEnabled=false;pg.fillStyle="#000";pg.fillRect(0,0,cw,ch);pg.globalAlpha=.55;
+ for(let a=Math.floor(u0/n)*n;a<u1;a+=n)for(let b=Math.floor(v0/n)*n;b<v1;b+=n)pg.drawImage(tx,ox+(a-u0)*s,oy+(b-v0)*s,n*s+.5,n*s+.5);
+ pg.globalAlpha=1;
+ const X=u=>ox+(u-u0)*s,Y=v=>oy+(v-v0)*s,css=getComputedStyle(document.body).getPropertyValue("--acc").trim();
+ const path=(j,col,w)=>{pg.strokeStyle=col;pg.lineWidth=w;pg.beginPath();for(let k=0;k<W;k+=2){const u=U[j*W+k]/65536,v=V[j*W+k]/65536;k?pg.lineTo(X(u),Y(v)):pg.moveTo(X(u),Y(v))}pg.stroke();pg.fillStyle=col;pg.beginPath();pg.arc(X(U[j*W]/65536),Y(V[j*W]/65536),w+2,0,7);pg.fill()};
+ rows.forEach(j=>path(j,"rgba(255,255,255,.55)",1.5));
+ path(line,css||"#ffd23f",3.5);
+ $("ln").textContent=line;
+}
+const out=(k,v)=>{const d=sl(k);return `${hex(v)} = ${(v/2**d[2]).toPrecision(3)} px`};
+function showText(p){
+ for(const [k] of DEF){const v=p[k];$("s_"+k).value=toS(k,v);$("o_"+k).textContent=out(k,v);
+  const driven=mode==7&&DRIVEN.includes(k)&&!touched[k];$("c_"+k).classList.toggle("off",ORD[k]>order);$("s_"+k).title=driven?"driven by t in warp7":""}
+ const t=tri(ctr);$("ctr_o").textContent=mode==7?`${ctr}  t=${t}`:`${ctr}`;$("ctr").value=ctr;
+ const j=line,[U,V]=UV,xi0=asr8(p.xi+j*p.xis)/65536,fold=p.xii?(-asr8(p.xi+j*p.xis)/p.xii):Infinity;
+ $("fx").innerHTML=`line ${j}:  u(k) = <b>${(U[j*W]/65536).toFixed(3)}</b> + k·<b>${xi0.toFixed(5)}</b> ${p.xii<0?"−":"+"} <b>${Math.abs(p.xii/65536).toFixed(6)}</b>·k(k−1)/2\n`+
+  `         v(k) = <b>${(V[j*W]/65536).toFixed(3)}</b> + k·<b>${(asr8(p.yi+j*p.yis)/65536).toFixed(5)}</b> ${p.yii<0?"−":"+"} <b>${Math.abs(p.yii/65536).toFixed(6)}</b>·k(k−1)/2\n`+
+  `u turns round at k = ${isFinite(fold)&&fold>0&&fold<W?Math.round(fold)+"  (on screen: a fold)":isFinite(fold)?Math.round(fold)+"  (off screen)":"never"}\n`+
+  `scroll: x = ctr·${mode==6?"1/8":"1/2"} px, y = ctr·1/4 px${mode==7?`    t = ${t}`:""}`;
+}
+function setMode(m){mode=m;touched={};Object.assign(P,m==6?P6:Object.assign({},P6,P7));$("m6").setAttribute("aria-pressed",m==6);$("m7").setAttribute("aria-pressed",m==7);
+ const tc=$("tile");tc.width=tc.height=tiles[m].n;const c2=tc.getContext("2d"),id=c2.createImageData(tiles[m].n,tiles[m].n);tiles[m].px.forEach((v,i)=>{const c=ycc((v>>>24)&255,(v>>>16)&255,(v>>>8)&255);id.data.set([c[0],c[1],c[2],255],i*4)});c2.putImageData(id,0,0);
+ $("tilecap").textContent=m==6?"warp6: 8x8 shift-register noise with a red cross":"warp7: the 16x16 llama";render()}
+for(const [k] of DEF)$("s_"+k).addEventListener("input",e=>{P[k]=fromS(k,+e.target.value);touched[k]=true;render()});
+$("reset").onclick=()=>setMode(mode);
+$("m6").onclick=()=>setMode(6);$("m7").onclick=()=>setMode(7);
+$("ctr").addEventListener("input",e=>{ctr=+e.target.value;render()});
+$("play").onclick=e=>{playing=!playing;e.target.setAttribute("aria-pressed",playing);e.target.textContent=playing?"Pause":"Play";if(playing)tick()};
+$("grid").onclick=e=>{showGrid=!showGrid;e.target.setAttribute("aria-pressed",showGrid);render()};
+$("near").onclick=e=>{nearest=!nearest;e.target.setAttribute("aria-pressed",nearest);render()};
+$("ord").onchange=e=>{order=+e.target.value;render()};
+scr.addEventListener("click",e=>{const r=scr.getBoundingClientRect();line=clamp(Math.floor((e.clientY-r.top)/r.height*H),0,H-1);render()});
+let last=0;
+function tick(ts){if(!playing)return;if(!ts||ts-last>=16){last=ts||0;ctr=(ctr+(mode==7?2:1))&2047;render()}requestAnimationFrame(tick)}
+if(matchMedia("(prefers-reduced-motion: reduce)").matches){playing=false;$("play").setAttribute("aria-pressed",false);$("play").textContent="Play"}
+setMode(6);if(playing)requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
